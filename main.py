@@ -7,7 +7,7 @@ import os
 #    a corridor, where bit sets waste work on the whole grid every step, so
 #    the search is abandoned for the per-cell search below.
 #  - Otherwise: bidirectional level BFS, always expanding the smaller
-#    frontier. If both frontiers are still tiny after 1500 levels the maze
+#    frontier. If both frontiers are still tiny after 1000 levels the maze
 #    is a perfect maze / long corridor, where a plain queue BFS visits far
 #    fewer cells, so it is restarted that way.
 #
@@ -35,6 +35,8 @@ def _bitset(chunk, width, spos, epos):
     while frontier:
         if frontier & goal:
             return steps
+        if steps == 16 and frontier.bit_count() <= 4:
+            return None
         if steps == 32 and frontier.bit_count() <= 10:
             return None
         f = frontier
@@ -52,6 +54,7 @@ def _queue_bfs(grid, width, start, goal):
     dist = [-1] * len(grid)
     dist[start] = 0
     queue = [start]
+    append = queue.append
     head = 0
     wall = _WALL
     while head < len(queue):
@@ -63,19 +66,27 @@ def _queue_bfs(grid, width, start, goal):
         v = u - 1
         if dist[v] < 0 and grid[v] != wall:
             dist[v] = du
-            queue.append(v)
+            if v == goal:
+                return du
+            append(v)
         v = u + 1
         if dist[v] < 0 and grid[v] != wall:
             dist[v] = du
-            queue.append(v)
+            if v == goal:
+                return du
+            append(v)
         v = u - width
         if dist[v] < 0 and grid[v] != wall:
             dist[v] = du
-            queue.append(v)
+            if v == goal:
+                return du
+            append(v)
         v = u + width
         if dist[v] < 0 and grid[v] != wall:
             dist[v] = du
-            queue.append(v)
+            if v == goal:
+                return du
+            append(v)
     return -1
 
 
@@ -92,7 +103,7 @@ def _bidirectional(grid, width, start, goal):
     depth_b = 0
     wall = _WALL
     while front_a and front_b:
-        if depth_a + depth_b == 1500 and len(front_a) + len(front_b) <= 12:
+        if depth_a + depth_b == 1000 and len(front_a) + len(front_b) <= 12:
             return None
         if len(front_a) <= len(front_b):
             nd = depth_a + 2  # stored value for depth_a + 1
